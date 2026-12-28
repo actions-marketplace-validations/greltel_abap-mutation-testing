@@ -9,7 +9,7 @@ import { allMutators } from "./mutators/index.ts";
 import { applyMutation, findMutations, type Mutation, type Mutator } from "./mutators/mutator.ts";
 import { buildRegistry, filesLeftOut, readProjectFiles, type SourceFile } from "./project.ts";
 import { brokenCode, TestRunner } from "./runner.ts";
-import { type GeneratedFile, ProjectTranspiler, type TranspilerOptions } from "./transpile.ts";
+import { differsOnlyInNumbering, type GeneratedFile, ProjectTranspiler, type TranspilerOptions } from "./transpile.ts";
 
 /** Untestable mutants say nothing about the unit tests, so they do not count. */
 export type MutantStatus = "killed" | "timeout" | "survived" | "untestable";
@@ -339,6 +339,7 @@ async function testMutant(
 /**
  * Looks at the first place where the generated code of the mutant differs from the original, in each of its files.
  * False only if the tests ran none of these places. A file that no test run loaded says nothing, so it counts as reached.
+ * A file where only the numbers of the helper variables moved has no such place: the tests run it, but it did not change.
  */
 function isReached(coverage: Coverage, originals: readonly GeneratedFile[], files: readonly GeneratedFile[]): boolean {
   const codes = new Map(originals.map((original) => [original.path, original.code]));
@@ -348,7 +349,7 @@ function isReached(coverage: Coverage, originals: readonly GeneratedFile[], file
       return true;
     }
     const offset = firstDifference(original, file.code);
-    return offset !== undefined && coverage.ran(file.path, offset) !== false;
+    return offset !== undefined && !differsOnlyInNumbering(original, file.code) && coverage.ran(file.path, offset) !== false;
   });
 }
 

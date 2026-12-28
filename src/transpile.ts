@@ -132,6 +132,16 @@ export class ProjectTranspiler {
   }
 }
 
+/**
+ * The transpiler numbers its helper variables through all files of an object: unique1, unique2 and so on.
+ * A mutant with one of them more or less shifts the numbers in the files that follow, for example in the test classes.
+ * That is no change of their code.
+ */
+export function differsOnlyInNumbering(code: string, other: string): boolean {
+  const names = /\bunique\d+\b/g;
+  return code !== other && code.replace(names, "unique") === other.replace(names, "unique");
+}
+
 /** The transpiler warns about each object type it skips, for example domains. No unit test needs them. */
 async function withoutSkipWarnings<T>(action: () => Promise<T>): Promise<T> {
   const warn = console.warn;

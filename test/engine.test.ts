@@ -182,6 +182,25 @@ test("a mutant in code that no unit test runs survives without being run", async
   assert.deepEqual(await reached({ runUnreached: true, workers: 1 }), expected);
 });
 
+test("a mutant that only moves the numbers of helper variables in the test class is not reached because of that", async (t) => {
+  const folder = fs.realpathSync(copyOfFixture(t, "discount-gap"));
+  const source = fs.readFileSync(path.join(folder, CLASS_FILE), "utf8");
+  const tests = fs.readFileSync(path.join(folder, TEST_FILE), "utf8");
+  // For a CASE the transpiler needs a helper variable, and it numbers them through the class and its test class
+  const unreached = ["    IF amount < 0.", "      CASE amount.", "        WHEN -1.", "          result = 0.", "      ENDCASE.", "      RETURN.", "    ENDIF."];
+  const testWithCase = ["    CASE sy-subrc.", "      WHEN 0.", "        cl_abap_unit_assert=>assert_equals( exp = 0"];
+  writeFiles(folder, {
+    [CLASS_FILE]: source.replace("    ENDIF.", `    ENDIF.\n${unreached.join("\n")}`),
+    [TEST_FILE]: tests
+      .replace("    cl_abap_unit_assert=>assert_equals( exp = 0", testWithCase.join("\n"))
+      .replace("percent( 50 ) ).", "percent( 50 ) ).\n    ENDCASE."),
+  });
+  const changes: Changes = new Map([[path.join(folder, CLASS_FILE), new Set([25])]]);
+  const report = await runMutationTesting(folder, { cacheFolder: LIBRARY_CACHE, changes, runUnreached: true });
+  const emptied = report.mutants.find(({ after }) => after === EMPTIED)!;
+  assert.deepEqual([emptied.row, emptied.status, emptied.reached], [25, "survived", false]);
+});
+
 test("a mutant that never ends counts as detected", async (t) => {
   const folder = copyOfFixture(t, "discount-gap");
   writeFiles(folder, {
