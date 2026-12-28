@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type ProjectConfig, readConfig } from "./config.ts";
-import { type Coverage, firstDifference } from "./coverage.ts";
+import { type Coverage, codeBefore, firstDifference } from "./coverage.ts";
 import type { Changes } from "./diff.ts";
 import { UserError } from "./errors.ts";
 import { allMutators } from "./mutators/index.ts";
@@ -337,8 +337,8 @@ async function testMutant(
 }
 
 /**
- * Looks at the first place where the generated code of the mutant differs from the original, in each of its files.
- * False only if the tests ran none of these places. A file that no test run loaded says nothing, so it counts as reached.
+ * Looks at the first place where the generated code of the mutant differs from the original, in each of its files,
+ * together with the code right before it, see codeBefore. False only if the tests ran none of these places. A file that no test run loaded says nothing, so it counts as reached.
  * A file where only the numbers of the helper variables moved has no such place: the tests run it, but it did not change.
  */
 function isReached(coverage: Coverage, originals: readonly GeneratedFile[], files: readonly GeneratedFile[]): boolean {
@@ -349,7 +349,10 @@ function isReached(coverage: Coverage, originals: readonly GeneratedFile[], file
       return true;
     }
     const offset = firstDifference(original, file.code);
-    return offset !== undefined && !differsOnlyInNumbering(original, file.code) && coverage.ran(file.path, offset) !== false;
+    if (offset === undefined || differsOnlyInNumbering(original, file.code)) {
+      return false;
+    }
+    return coverage.ran(file.path, codeBefore(original, offset), offset) !== false;
   });
 }
 

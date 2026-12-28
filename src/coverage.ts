@@ -42,15 +42,18 @@ export class Coverage {
     return files.size === 0 ? undefined : new Coverage(files);
   }
 
-  /** Whether the code at an offset of a file ran. Undefined if no process loaded the file. */
-  ran(file: string, offset: number): boolean | undefined {
-    return this.files.get(file)?.some((ranges) => innermost(ranges, offset).count > 0);
+  /**
+   * Whether the code from one offset of a file to another ran: the smallest range around both decides.
+   * Undefined if no process loaded the file.
+   */
+  ran(file: string, from: number, to: number): boolean | undefined {
+    return this.files.get(file)?.some((ranges) => innermost(ranges, from, to).count > 0);
   }
 }
 
 /** V8 nests the ranges: a function is inside its file, a block inside its function. The smallest one decides. */
-function innermost(ranges: readonly Range[], offset: number): Range {
-  const around = ranges.filter(({ startOffset, endOffset }) => startOffset <= offset && offset < endOffset);
+function innermost(ranges: readonly Range[], from: number, to: number): Range {
+  const around = ranges.filter(({ startOffset, endOffset }) => startOffset <= from && to < endOffset);
   // Code outside of every range belongs to no function and no block, it ran when the file was loaded
   const loaded: Range = { startOffset: 0, endOffset: Infinity, count: 1 };
   return around.reduce((smallest, range) => (size(range) < size(smallest) ? range : smallest), loaded);
@@ -58,6 +61,23 @@ function innermost(ranges: readonly Range[], offset: number): Range {
 
 function size({ startOffset, endOffset }: Range): number {
   return endOffset - startOffset;
+}
+
+/**
+ * The last place before an offset that is not white space, or the offset itself if there is none.
+ *
+ * A range of V8 can begin with the very token that decides whether it runs: the right side of `a || b` begins at
+ * the operator, and it has the count 0 if `a` was always true. A mutant that makes `&&` of it does run the right side.
+ * So a change counts as not run only together with the code before it: if both are in a range that never ran,
+ * the tests did not get there, whatever the change is.
+ */
+export function codeBefore(text: string, offset: number): number {
+  for (let index = offset - 1; index >= 0; index--) {
+    if (text[index]!.trim() !== "") {
+      return index;
+    }
+  }
+  return offset;
 }
 
 /** The first place where two texts differ, or undefined if they are the same. */

@@ -182,6 +182,18 @@ test("a mutant in code that no unit test runs survives without being run", async
   assert.deepEqual(await reached({ runUnreached: true, workers: 1 }), expected);
 });
 
+test("AND for OR is run although the tests never looked at the right side, a change inside the right side is not", async (t) => {
+  const folder = fs.realpathSync(copyOfFixture(t, "discount-gap"));
+  const source = fs.readFileSync(path.join(folder, CLASS_FILE), "utf8");
+  // Row 23. The left side is true for every test, so no test gets to the right side
+  const never = ["      IF amount >= 0 OR amount = 7.", "        result = 10.", "      ENDIF."];
+  writeFiles(folder, { [CLASS_FILE]: source.replace("      result = 10.", never.join("\n")) });
+  const changes: Changes = new Map([[path.join(folder, CLASS_FILE), new Set([23])]]);
+  const report = await runMutationTesting(folder, { cacheFolder: LIBRARY_CACHE, changes });
+  const results = report.mutants.map((mutant) => `${mutant.original} ${mutant.replacement} ${mutant.status} ${mutant.reached}`);
+  assert.deepEqual(results.sort(), ["= <> survived false", ">= < killed true", ">= > survived true", "OR AND killed true"]);
+});
+
 test("a mutant that only moves the numbers of helper variables in the test class is not reached because of that", async (t) => {
   const folder = fs.realpathSync(copyOfFixture(t, "discount-gap"));
   const source = fs.readFileSync(path.join(folder, CLASS_FILE), "utf8");
