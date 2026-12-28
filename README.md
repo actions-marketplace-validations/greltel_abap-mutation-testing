@@ -108,12 +108,14 @@ If your tests need a step before `abap_transpile`, put the same step before this
 | Comparison boundary | `>=` to `>`, `LT` to `LE` |
 | Comparison negation | `=` to `<>`, `>` to `<=` |
 | Logical | `AND` to `OR` |
+| Predicate | `IS INITIAL` to `IS NOT INITIAL`, the same for `BOUND`, `ASSIGNED` and `SUPPLIED`, `line_exists( )` to `NOT line_exists( )` |
 | Boolean | `abap_true` to `abap_false` |
 | Arithmetic | `+` to `-`, `*` to `/`, `DIV` to `MOD` |
 | Statement removal | takes out an assignment, a method call or a change to a table |
 | Branch removal | takes out all code inside an `IF`, `ELSEIF`, `ELSE`, `WHEN` or `CATCH` |
 
-It changes the methods of global classes and of their local classes, also inside ABAP SQL.
+It changes the methods of global classes and of their local classes. Comparisons, `AND`, `OR` and calculations are also
+changed inside ABAP SQL.
 Test classes, programs and function groups are left alone.
 
 ## Good to know

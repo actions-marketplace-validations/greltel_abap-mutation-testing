@@ -11,7 +11,7 @@ const FOLDER = fixture("known-answers");
 
 /**
  * The answers stand next to the code, for example `result = a + b. " => [- killed] [removed killed]`.
- * A statement that loses the code inside it has `[emptied killed]`.
+ * A statement that loses the code inside it has `[emptied killed]`, and a token that goes `[no NOT killed]`.
  */
 function expectedAnswers(): string[] {
   const files = fs.readdirSync(path.join(FOLDER, "src")).filter((file) => /\.clas\.(locals_imp\.)?abap$/.test(file));
@@ -26,9 +26,10 @@ function expectedAnswers(): string[] {
   );
 }
 
-function answer({ file, row, replacement, after, status }: MutantResult): string {
-  const change = after === REMOVED ? "removed" : after === EMPTIED ? "emptied" : replacement;
-  return `${file}:${row} ${change} ${status}`;
+function answer({ file, row, original, replacement, after, status }: MutantResult): string {
+  const whole = after === REMOVED ? "removed" : after === EMPTIED ? "emptied" : undefined;
+  const change = replacement === "" ? `no ${original.trim()}` : replacement;
+  return `${file}:${row} ${whole ?? change} ${status}`;
 }
 
 test("every mutant of the fixture with known answers gets its answer, and there are no others", async () => {
