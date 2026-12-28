@@ -188,7 +188,7 @@ At the end the unit tests run once more without any change. If they fail then, t
 
 All unit tests run for every change, with one change on each processor core at the same time.
 A pull request is fast, because only its changes are checked. A manual run of a large repository can take long: count on
-about one change for every two to four lines of code in methods.
+about one change for every two lines of code in methods.
 
 ## On your own machine
 
@@ -207,10 +207,17 @@ npm ci
 node src/cli.ts ../my-abap-repo   # run it without a build
 npm run check     # type-check, build and test
 npm run compare   # every mutant of a fixture once more with the official abap_transpile
+npm run real-repos   # the tool on real repositories, compared with what is expected of each
 ```
 
 `test/fixtures/known-answers` holds the expected result of every mutant next to its line of ABAP. A new mutator needs
 its answers there.
+
+`test/real-repos/repos.json` lists real repositories with what a run must give: the number of unit tests, at least so
+many changes, no change that cannot be tested apart from the known ones, and stable unit tests. Each repository is
+pinned to a commit, and so are the libraries that it fetches, so only a change of this tool can make the check fail.
+The workflow "Real repositories" runs it when started by hand, and the release workflow runs it before it publishes
+a version or moves the tag `v1`. A new mutator raises the numbers of changes there.
 
 The abaplint versions are pinned exactly, because the engine uses parts of the transpiler that are not public.
 Upgrade them only when the tests pass.

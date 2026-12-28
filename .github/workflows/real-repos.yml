@@ -1,0 +1,38 @@
+# Runs the tool on real repositories and compares the result with test/real-repos/repos.json.
+# Each repository is pinned to a commit, and so are its libraries, so only a change of this tool can
+# make it fail. Start it by hand at any time. The release workflow runs it before it publishes anything
+# or moves the major tag (v1) that every user of the Action follows.
+name: Real repositories
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Branch, tag or commit of this repository to check."
+        required: false
+        type: string
+  # So a change to the check itself, or to what it expects, shows at once whether it works
+  pull_request:
+    paths:
+      - '.github/workflows/real-repos.yml'
+      - 'test/real-repos/**'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check on real repositories
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci
+      - run: npm run real-repos

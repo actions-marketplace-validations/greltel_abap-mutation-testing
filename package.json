@@ -1,6 +1,6 @@
 {
   "name": "abap-mutation",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Mutation testing for ABAP Unit, off-stack",
   "keywords": [
     "abap",
@@ -31,7 +31,8 @@
     "prepack": "npm run build",
     "test": "node --test \"test/**/*.test.ts\"",
     "check": "npm run typecheck && npm run build && npm test",
-    "compare": "node test/official/compare.ts test/fixtures/known-answers"
+    "compare": "node test/official/compare.ts test/fixtures/known-answers",
+    "real-repos": "node test/real-repos/check.ts"
   },
   "dependencies": {
     "@abaplint/core": "2.120.149",
