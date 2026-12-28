@@ -258,6 +258,32 @@ test("a note reads well for one change, for a removed statement, and for both", 
   ]);
 });
 
+test("a note names the statement whose code can go, alone or next to other changes", () => {
+  const change = mutant({ status: "survived", row: 7, mutator: "comparison negation", before: "IF a > b.", after: "IF a <= b." });
+  const emptied = { ...change, mutator: "branch removal", after: "(code inside removed)" };
+  const note = (...mutants: MutantResult[]) => annotations(mutants)[1]?.slice(WARNING.length).split("%0A");
+  assert.deepEqual(note(emptied), ["All unit tests still pass without the code inside this IF.", BUG]);
+  assert.deepEqual(note({ ...emptied, before: "else." }), ["All unit tests still pass without the code inside this ELSE.", BUG]);
+  assert.deepEqual(note(change, emptied), [
+    "All unit tests still pass if this line becomes:",
+    "IF a <= b.",
+    "They also pass without the code inside this IF.",
+    BUG,
+  ]);
+});
+
+test("the reports show a branch that lost its code next to the other changes of its line", () => {
+  const mutants = [
+    mutant({ status: "survived", row: 7, after: "IF a >= b." }),
+    mutant({ status: "survived", row: 7, mutator: "branch removal", after: "(code inside removed)" }),
+  ];
+  const lines = ["- IF a > b.", "+ IF a >= b.", "+ (code inside removed)"];
+  assert.ok(consoleReport(report(mutants), undefined).includes(lines.map((line) => `    ${line}`).join("\n")));
+  const summary = markdownSummary(report(mutants), undefined, noLink);
+  assert.ok(summary.includes(lines.join("\n")));
+  assert.match(summary, /<code>zcl_a<\/code>: 2 missed/);
+});
+
 test("special characters do not break a note", () => {
   const [, note] = annotations([
     mutant({ status: "survived", file: "a,b:c.abap", mutator: "logical", after: "x = `50%`." }),

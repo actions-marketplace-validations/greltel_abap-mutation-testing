@@ -40,7 +40,7 @@ CLASS zcl_known_removal IMPLEMENTATION.
   METHOD first_name.
     " No mutant for the declaration, and none for RETURN
     DATA(person) = first_person( ).
-    IF person-id = 1. " => [<> killed]
+    IF person-id = 1. " => [<> killed] [emptied killed]
       result = person-name. " => [removed killed]
       RETURN.
     ENDIF.

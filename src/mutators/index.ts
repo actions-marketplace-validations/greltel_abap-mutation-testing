@@ -1,5 +1,6 @@
 import { arithmetic } from "./arithmetic.ts";
 import { boolean } from "./boolean.ts";
+import { branchRemoval } from "./branch_removal.ts";
 import { comparisonBoundary } from "./comparison_boundary.ts";
 import { comparisonNegation } from "./comparison_negation.ts";
 import { logical } from "./logical.ts";
@@ -13,4 +14,5 @@ export const allMutators: readonly Mutator[] = [
   boolean,
   arithmetic,
   statementRemoval,
+  branchRemoval,
 ];

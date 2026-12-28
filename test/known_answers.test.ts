@@ -4,11 +4,15 @@ import path from "node:path";
 import { test } from "node:test";
 import { type MutantResult, runMutationTesting } from "../src/engine.ts";
 import { allMutators } from "../src/mutators/index.ts";
+import { EMPTIED, REMOVED } from "../src/mutators/mutator.ts";
 import { fixture, LIBRARY_CACHE } from "./helpers.ts";
 
 const FOLDER = fixture("known-answers");
 
-/** The answers stand next to the code, for example `result = a + b. " => [- killed] [removed killed]`. */
+/**
+ * The answers stand next to the code, for example `result = a + b. " => [- killed] [removed killed]`.
+ * A statement that loses the code inside it has `[emptied killed]`.
+ */
 function expectedAnswers(): string[] {
   const files = fs.readdirSync(path.join(FOLDER, "src")).filter((file) => /\.clas\.(locals_imp\.)?abap$/.test(file));
   return files.flatMap((file) =>
@@ -22,8 +26,9 @@ function expectedAnswers(): string[] {
   );
 }
 
-function answer({ file, row, replacement, status }: MutantResult): string {
-  return `${file}:${row} ${replacement.trim() === "" ? "removed" : replacement} ${status}`;
+function answer({ file, row, replacement, after, status }: MutantResult): string {
+  const change = after === REMOVED ? "removed" : after === EMPTIED ? "emptied" : replacement;
+  return `${file}:${row} ${change} ${status}`;
 }
 
 test("every mutant of the fixture with known answers gets its answer, and there are no others", async () => {

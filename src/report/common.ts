@@ -1,6 +1,6 @@
 import type { MutantResult, MutationReport } from "../engine.ts";
 import { comparisonBoundary } from "../mutators/comparison_boundary.ts";
-import { REMOVED } from "../mutators/mutator.ts";
+import { EMPTIED, REMOVED } from "../mutators/mutator.ts";
 import { belowThreshold, type Score } from "../score.ts";
 
 const NOTHING_TO_DO = "Nothing to check: there is no changed ABAP code, or none that this tool can change.";
@@ -84,6 +84,8 @@ export interface SurvivingCode {
   after: string[];
   /** The tests also pass without the whole statement. */
   removed: boolean;
+  /** The tests also pass without the code inside the statement, for example inside an IF. */
+  emptied: boolean;
   /** What to look at, if the change says it. */
   hints: string[];
 }
@@ -96,20 +98,21 @@ export function survivingCode(mutants: readonly MutantResult[]): SurvivingCode[]
     file: all[0]!.file,
     row: all[0]!.row,
     before: shorten(all[0]!.before),
-    after: all.filter((mutant) => !isRemoval(mutant)).map((mutant) => shorten(mutant.after)),
+    after: all.filter((mutant) => !isRemoval(mutant) && !isEmptying(mutant)).map((mutant) => shorten(mutant.after)),
     removed: all.some(isRemoval),
+    emptied: all.some(isEmptying),
     hints: [...new Set(all.filter(({ mutator }) => mutator === comparisonBoundary.name).map(boundaryHint))],
   }));
 }
 
 /** The number of changes in one place. */
-export function countOf({ after, removed }: SurvivingCode): number {
-  return after.length + (removed ? 1 : 0);
+export function countOf(code: SurvivingCode): number {
+  return changedLines(code).length;
 }
 
 /** The changes as lines for a diff. */
-export function changedLines({ after, removed }: SurvivingCode): string[] {
-  return [...after, ...(removed ? [REMOVED] : [])];
+export function changedLines({ after, removed, emptied }: SurvivingCode): string[] {
+  return [...after, ...(removed ? [REMOVED] : []), ...(emptied ? [EMPTIED] : [])];
 }
 
 /** One line for each mutant that could not be tested, with the reason. */
@@ -121,6 +124,10 @@ export function problems(mutants: readonly MutantResult[]): string[] {
 
 function isRemoval(mutant: MutantResult): boolean {
   return mutant.after === REMOVED;
+}
+
+function isEmptying(mutant: MutantResult): boolean {
+  return mutant.after === EMPTIED;
 }
 
 function boundaryHint({ original, replacement }: MutantResult): string {

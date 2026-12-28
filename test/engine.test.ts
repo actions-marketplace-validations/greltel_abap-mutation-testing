@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { Changes } from "../src/diff.ts";
 import { type EngineOptions, runMutationTesting, WORK_FOLDER } from "../src/engine.ts";
 import { UserError } from "../src/errors.ts";
-import type { Mutator } from "../src/mutators/mutator.ts";
+import { EMPTIED, type Mutator, REMOVED } from "../src/mutators/mutator.ts";
 import { scoreOf } from "../src/score.ts";
 import { copyOfFixture, DEMO_CLASS, fixture, LIBRARY_CACHE, writeFiles } from "./helpers.ts";
 
@@ -31,8 +31,8 @@ async function runFolder(folder: string, options: EngineOptions = {}) {
   return {
     score: scoreOf(report.mutants).share,
     mutants: report.mutants.map((mutant) => {
-      const change = mutant.replacement.trim() === "" ? "removed" : `${mutant.original} ${mutant.replacement}`;
-      return `${mutant.row} ${change} ${mutant.status}`;
+      const whole = mutant.after === REMOVED ? "removed" : mutant.after === EMPTIED ? "emptied" : undefined;
+      return `${mutant.row} ${whole ?? `${mutant.original} ${mutant.replacement}`} ${mutant.status}`;
     }),
   };
 }
@@ -148,6 +148,21 @@ test("only changed rows are mutated, or the whole class if its tests changed", a
 
   assert.deepEqual(await runFolder(folder, { changes: changes(CLASS_FILE, [5]) }), { mutants: [], score: undefined });
   assert.deepEqual(await runFolder(folder, { changes: new Map() }), { mutants: [], score: undefined });
+});
+
+test("a branch is emptied if its statement or any of its code changed", async (t) => {
+  const folder = fs.realpathSync(copyOfFixture(t, "discount-gap"));
+  const source = fs.readFileSync(path.join(folder, CLASS_FILE), "utf8");
+  // ELSEIF is in row 22, RETURN in row 24
+  writeFiles(folder, { [CLASS_FILE]: source.replace("      result = 10.", "      result = 10.\n      RETURN.") });
+  const changes = (row: number): Changes => new Map([[path.join(folder, CLASS_FILE), new Set([row])]]);
+
+  assert.deepEqual((await runFolder(folder, { changes: changes(24) })).mutants, ["22 emptied killed"]);
+  assert.deepEqual((await runFolder(folder, { changes: changes(22) })).mutants, [
+    "22 >= > survived",
+    "22 >= < killed",
+    "22 emptied killed",
+  ]);
 });
 
 test("a mutant that never ends counts as detected", async (t) => {
