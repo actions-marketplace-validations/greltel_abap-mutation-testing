@@ -63,6 +63,10 @@ Sometimes the answer is no, because the result stays the same. For example, it m
 own length or not at all. The tool cannot know that, so ignore such a change. For this reason a score of 100% is rarely
 possible, and not the goal.
 
+A `+ (statement removed)` line means that the tests still pass without the whole statement, and `+ (code inside removed)`
+that they pass without everything inside that `IF`, `ELSE`, `WHEN` or `CATCH`. Often no test reaches that code at all,
+for example a `RAISE EXCEPTION` for an input that no test passes.
+
 In a pull request the same is also a note under the line in "Files changed". GitHub shows up to ten of them, the summary page
 always has all.
 
@@ -107,6 +111,7 @@ If your tests need a step before `abap_transpile`, put the same step before this
 | Boolean | `abap_true` to `abap_false` |
 | Arithmetic | `+` to `-`, `*` to `/`, `DIV` to `MOD` |
 | Statement removal | takes out an assignment, a method call or a change to a table |
+| Branch removal | takes out all code inside an `IF`, `ELSEIF`, `ELSE`, `WHEN` or `CATCH` |
 
 It changes the methods of global classes and of their local classes, also inside ABAP SQL.
 Test classes, programs and function groups are left alone.

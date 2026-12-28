@@ -23,13 +23,20 @@ export function annotations(mutants: readonly MutantResult[]): string[] {
 }
 
 /** Says "this line becomes" and not "this change", because the reader looks at a change of their own. */
-function warning({ file, row, after, removed, hints }: SurvivingCode, isLastOfMore: boolean): string {
+function warning({ file, row, before, after, removed, emptied, hints }: SurvivingCode, isLastOfMore: boolean): string {
   const text: string[] = [];
   if (after.length > 0) {
     text.push(`All unit tests still pass if this line becomes${after.length === 1 ? "" : " one of these"}:`, ...after);
   }
+  const without = (what: string) => {
+    text.push(text.length > 0 ? `They also pass without ${what}.` : `All unit tests still pass without ${what}.`);
+  };
   if (removed) {
-    text.push(after.length > 0 ? "They also pass without this statement." : "All unit tests still pass without this statement.");
+    without("this statement");
+  }
+  if (emptied) {
+    // IF, ELSEIF, ELSE, WHEN or CATCH
+    without(`the code inside this ${/^\w+/.exec(before)?.[0].toUpperCase() ?? "statement"}`);
   }
   text.push("If that would be a bug, a test is missing.", ...hints);
   if (isLastOfMore) {
