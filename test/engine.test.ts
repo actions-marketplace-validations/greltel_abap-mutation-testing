@@ -165,6 +165,42 @@ test("a branch is emptied if its statement or any of its code changed", async (t
   ]);
 });
 
+test("a mutant in code that no unit test runs survives without being run", async (t) => {
+  const folder = fs.realpathSync(copyOfFixture(t, "discount-gap"));
+  const source = fs.readFileSync(path.join(folder, CLASS_FILE), "utf8");
+  // No test passes a negative amount, so none runs row 26
+  writeFiles(folder, { [CLASS_FILE]: source.replace("    ENDIF.", "    ENDIF.\n    IF amount < 0.\n      result = 0.\n    ENDIF.") });
+  const changes: Changes = new Map([[path.join(folder, CLASS_FILE), new Set([22, 26])]]);
+  const reached = async (options: EngineOptions) => {
+    const report = await runMutationTesting(folder, { cacheFolder: LIBRARY_CACHE, changes, ...options });
+    return report.mutants.map((mutant) => `${mutant.row} ${mutant.status} ${mutant.reached}`);
+  };
+
+  const expected = ["22 survived true", "22 killed true", "26 survived false"];
+  assert.deepEqual(await reached({}), expected);
+  // It survives the tests too, and one worker more or less makes no difference for what is known
+  assert.deepEqual(await reached({ runUnreached: true, workers: 1 }), expected);
+});
+
+test("a mutant that only moves the numbers of helper variables in the test class is not reached because of that", async (t) => {
+  const folder = fs.realpathSync(copyOfFixture(t, "discount-gap"));
+  const source = fs.readFileSync(path.join(folder, CLASS_FILE), "utf8");
+  const tests = fs.readFileSync(path.join(folder, TEST_FILE), "utf8");
+  // For a CASE the transpiler needs a helper variable, and it numbers them through the class and its test class
+  const unreached = ["    IF amount < 0.", "      CASE amount.", "        WHEN -1.", "          result = 0.", "      ENDCASE.", "      RETURN.", "    ENDIF."];
+  const testWithCase = ["    CASE sy-subrc.", "      WHEN 0.", "        cl_abap_unit_assert=>assert_equals( exp = 0"];
+  writeFiles(folder, {
+    [CLASS_FILE]: source.replace("    ENDIF.", `    ENDIF.\n${unreached.join("\n")}`),
+    [TEST_FILE]: tests
+      .replace("    cl_abap_unit_assert=>assert_equals( exp = 0", testWithCase.join("\n"))
+      .replace("percent( 50 ) ).", "percent( 50 ) ).\n    ENDCASE."),
+  });
+  const changes: Changes = new Map([[path.join(folder, CLASS_FILE), new Set([25])]]);
+  const report = await runMutationTesting(folder, { cacheFolder: LIBRARY_CACHE, changes, runUnreached: true });
+  const emptied = report.mutants.find(({ after }) => after === EMPTIED)!;
+  assert.deepEqual([emptied.row, emptied.status, emptied.reached], [25, "survived", false]);
+});
+
 test("a mutant that never ends counts as detected", async (t) => {
   const folder = copyOfFixture(t, "discount-gap");
   writeFiles(folder, {
@@ -367,7 +403,7 @@ test("a mutant that says nothing about the tests does not count", async (t) => {
 });
 
 test("unit tests that fail at the end without a change are unstable", async (t) => {
-  // Before the first test and after each of the 6 mutants the setup works, at the end it does not
+  // The setup works for the first run, for the run that looks at what the tests run and for each of the 6 mutants, at the end it does not
   const setup = { filename: "../setup.mjs", preFunction: "setup" };
   const folder = copyOfFixture(t, "discount-gap", { output_folder: "output", options: { addCommonJS: true, setup } });
   const script = (limit: number) => ({
@@ -382,9 +418,9 @@ test("unit tests that fail at the end without a change are unstable", async (t) 
     "runs.txt": "",
   });
   const options = { cacheFolder: LIBRARY_CACHE, workers: 1 };
-  writeFiles(folder, script(7));
-  assert.equal((await runMutationTesting(folder, options)).stable, false);
   writeFiles(folder, script(8));
+  assert.equal((await runMutationTesting(folder, options)).stable, false);
+  writeFiles(folder, script(9));
   assert.equal((await runMutationTesting(folder, options)).stable, true);
 });
 

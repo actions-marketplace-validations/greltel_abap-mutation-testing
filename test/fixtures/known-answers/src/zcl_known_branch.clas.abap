@@ -16,7 +16,7 @@ ENDCLASS.
 
 CLASS zcl_known_branch IMPLEMENTATION.
   METHOD size.
-    IF weight < 1. " => [<= killed] [>= killed] [emptied survived]
+    IF weight < 1. " => [<= killed] [>= killed] [emptied not run]
       " No test passes a weight below 1, so no test runs this
       RAISE EXCEPTION NEW cx_sy_zerodivide( ).
     ELSEIF weight <= 10. " => [< killed] [> killed] [emptied killed]
@@ -39,7 +39,7 @@ CLASS zcl_known_branch IMPLEMENTATION.
       WHEN `G`. " => [emptied killed]
         result = `green`. " => [removed killed]
         RETURN.
-      WHEN OTHERS. " => [emptied survived]
+      WHEN OTHERS. " => [emptied not run]
         " No test passes another code
         RETURN.
     ENDCASE.
@@ -51,7 +51,7 @@ CLASS zcl_known_branch IMPLEMENTATION.
         result = part * 100 / whole. " => [/ killed] [* killed] [removed killed]
       CATCH cx_sy_zerodivide. " => [emptied killed]
         RAISE EXCEPTION NEW cx_parameter_invalid( ).
-      CATCH cx_sy_arithmetic_overflow. " => [emptied survived]
+      CATCH cx_sy_arithmetic_overflow. " => [emptied not run]
         " No test passes such large numbers
         RETURN.
     ENDTRY.

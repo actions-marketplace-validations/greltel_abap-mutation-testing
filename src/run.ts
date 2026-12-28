@@ -4,6 +4,7 @@ import { runMutationTesting } from "./engine.ts";
 import { UserError } from "./errors.ts";
 import { annotations } from "./report/annotations.ts";
 import { baselineText, consoleReport, Progress } from "./report/console.ts";
+import { writeJsonReport } from "./report/json.ts";
 import { markdownProblem, markdownSummary } from "./report/summary.ts";
 import { belowThreshold, scoreOf } from "./score.ts";
 
@@ -16,6 +17,8 @@ export interface RunOptions {
   exclude?: readonly string[] | undefined;
   /** 0 to 100 */
   threshold?: number | undefined;
+  /** Also write the report as JSON into this file. */
+  jsonFile?: string | undefined;
 }
 
 /** What a run in GitHub Actions shows outside of its log. */
@@ -35,7 +38,7 @@ export const EXIT_ERROR = 2;
 /** Runs mutation testing, reports it and returns the exit code. The callback may throw a UserError. */
 export async function run(readOptions: () => RunOptions, pages?: GitHubPages): Promise<number> {
   try {
-    const { projectFolder, configFile, baseCommit, exclude, threshold } = readOptions();
+    const { projectFolder, configFile, baseCommit, exclude, threshold, jsonFile } = readOptions();
     let progress: Progress | undefined;
     const report = await runMutationTesting(projectFolder, {
       configFile,
@@ -53,6 +56,9 @@ export async function run(readOptions: () => RunOptions, pages?: GitHubPages): P
       },
     });
     console.log(consoleReport(report, threshold));
+    if (jsonFile !== undefined) {
+      writeJsonReport(jsonFile, report, threshold);
+    }
     if (pages !== undefined) {
       fs.appendFileSync(pages.summaryFile, markdownSummary(report, threshold, pages.linkTo));
       if (pages.annotate) {

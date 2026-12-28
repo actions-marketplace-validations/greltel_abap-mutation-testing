@@ -2,6 +2,7 @@ import type { Baseline, MutantResult, MutationReport } from "../engine.ts";
 import { scoreOf } from "../score.ts";
 import {
   amount,
+  byReach,
   changedLines,
   countText,
   icon,
@@ -66,9 +67,9 @@ export function consoleReport(report: MutationReport, threshold: number | undefi
   }
   const lines: string[] = [];
   const surviving = survivingCode(mutants);
-  if (surviving.length > 0) {
-    lines.push("", "--- Changes that no test noticed");
-    for (const code of surviving) {
+  for (const { title, places } of byReach(surviving)) {
+    lines.push("", `--- Changes that no test noticed${title === undefined ? "" : `. ${title}`}`);
+    for (const code of places) {
       lines.push(`${code.file}:${code.row}`, `    - ${code.before}`, ...changedLines(code).map((line) => `    + ${line}`));
     }
   }

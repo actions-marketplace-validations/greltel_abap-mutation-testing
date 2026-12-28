@@ -1,0 +1,39 @@
+[
+  {
+    "repository": "greltel/abap-form-translator",
+    "commit": "1913d9287544f7267c0f9ecb9ac771a3b3ea42b8",
+    "libs": {
+      "https://github.com/open-abap/open-abap-core": "84cd297ed4403619e848e9b2552beed47215ae72",
+      "https://github.com/open-abap/open-abap-rap": "756508b6c36e03f55aa003778ffc10714b95565d",
+      "https://github.com/open-abap/open-abap-bal": "1ceb3adde672f82ce6ecfc3569d8ed5ebbe5238f",
+      "https://github.com/open-abap/open-abap-gui": "afe9591304dc8517c6cacb314ffbe22840affa84",
+      "https://github.com/open-abap/open-abap-xco": "9e831b0662a1d7e233ab57c40ac23fdbec37674b"
+    },
+    "exclude": [],
+    "tests": 46,
+    "minimumMutants": 75,
+    "untestable": []
+  },
+  {
+    "repository": "greltel/IDoctor",
+    "commit": "e798e56383849cef5d19d2c488648cec316b3208",
+    "libs": {},
+    "exclude": [],
+    "tests": 71,
+    "minimumMutants": 383,
+    "untestable": ["src/zcl_idoctor.clas.abap:933"]
+  },
+  {
+    "repository": "greltel/abap-dynamic-assignment",
+    "commit": "e446c662468f017c8447b52893e285d851eb8941",
+    "libs": {
+      "https://github.com/open-abap/open-abap-core": "84cd297ed4403619e848e9b2552beed47215ae72",
+      "https://github.com/open-abap/open-abap-rap": "756508b6c36e03f55aa003778ffc10714b95565d",
+      "https://github.com/open-abap/open-abap-xco": "9e831b0662a1d7e233ab57c40ac23fdbec37674b"
+    },
+    "exclude": ["zcl_da_authorization"],
+    "tests": 161,
+    "minimumMutants": 349,
+    "untestable": []
+  }
+]

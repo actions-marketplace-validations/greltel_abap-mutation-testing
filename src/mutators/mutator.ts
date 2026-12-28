@@ -76,7 +76,9 @@ function replacement(source: string, change: { token: Token; replacement: string
     return undefined;
   }
   const row = token.getRow();
-  const place = { row, column: token.getCol(), endRow: row, original: token.getStr(), replacement: change.replacement };
+  // A token that goes takes the blanks after it along, so NOT leaves no gap
+  const blanks = change.replacement === "" ? /^[ \t]*/.exec(source.slice(endOf(source, token)))![0] : "";
+  const place = { row, column: token.getCol(), endRow: row, original: token.getStr() + blanks, replacement: change.replacement };
   const line = (text: string) => text.split("\n")[row - 1]!.trim();
   return { ...place, before: line(source), after: line(applyMutation(source, place)) };
 }

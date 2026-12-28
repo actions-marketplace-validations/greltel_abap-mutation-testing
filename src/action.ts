@@ -9,6 +9,7 @@ function readEnvironment(env: NodeJS.ProcessEnv): RunOptions {
     baseCommit: baseCommit(env),
     exclude: env.INPUT_EXCLUDE?.split("\n"),
     threshold: env.INPUT_THRESHOLD ? parseThreshold(env.INPUT_THRESHOLD) : undefined,
+    jsonFile: env.INPUT_JSON || undefined,
   };
 }
 

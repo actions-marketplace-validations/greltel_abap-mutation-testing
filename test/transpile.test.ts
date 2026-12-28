@@ -4,7 +4,7 @@ import { type IRegistry, MemoryFile } from "@abaplint/core";
 import { readConfig } from "../src/config.ts";
 import { resolveLibrary } from "../src/libs.ts";
 import { buildRegistry, readProjectFiles } from "../src/project.ts";
-import { type GeneratedFile, ProjectTranspiler } from "../src/transpile.ts";
+import { differsOnlyInNumbering, type GeneratedFile, ProjectTranspiler } from "../src/transpile.ts";
 import { fixture, LIBRARY_CACHE } from "./helpers.ts";
 
 const FOLDER = fixture("discount-covered");
@@ -153,4 +153,14 @@ test("skipped object types give no warning, anything else still does", async (t)
 
 test("a file outside the project is refused", () => {
   assert.throws(() => original.transpileWith("zcl_other.clas.abap", ""), /zcl_other\.clas\.abap/);
+});
+
+test("code that differs only in the numbers of the helper variables did not change", () => {
+  const code = "let unique7 = a;\nif (abap.compare.eq(unique7, b)) { const unique12 = 1; }";
+  assert.equal(differsOnlyInNumbering(code, code.replaceAll("unique7", "unique5").replace("unique12", "unique10")), true);
+  assert.equal(differsOnlyInNumbering(code, code), false);
+  assert.equal(differsOnlyInNumbering(code, code.replace("eq(", "ne(")), false);
+  assert.equal(differsOnlyInNumbering(code, code.replace("unique7", "unique5").replace("= 1", "= 2")), false);
+  // Not a helper variable of the transpiler
+  assert.equal(differsOnlyInNumbering("x.set(unique_1);", "x.set(unique_2);"), false);
 });

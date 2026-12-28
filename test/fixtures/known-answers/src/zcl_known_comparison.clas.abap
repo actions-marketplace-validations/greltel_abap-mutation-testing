@@ -27,6 +27,6 @@ CLASS zcl_known_comparison IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD has_no_test.
-    result = xsdbool( a <> b ). " => [= survived] [removed survived]
+    result = xsdbool( a <> b ). " => [= not run] [removed not run]
   ENDMETHOD.
 ENDCLASS.

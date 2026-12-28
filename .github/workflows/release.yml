@@ -1,6 +1,6 @@
-# Releases a version from its tag: checks it, publishes the package "abap-mutation" on npm
-# (trusted publishing, no token), creates the GitHub release and moves the major tag (v1) that
-# the users of the Action follow. Only the maintainer starts this workflow.
+# Releases a version from its tag: checks it, also on real repositories, publishes the package
+# "abap-mutation" on npm (trusted publishing, no token), creates the GitHub release and moves the
+# major tag (v1) that the users of the Action follow. Only the maintainer starts this workflow.
 name: release
 
 on:
@@ -50,9 +50,16 @@ jobs:
       - name: Show what the package would contain
         run: npm publish --dry-run
 
+  # Every repository that uses the Action follows the major tag, so the tag moves only if real repositories still work
+  real-repos:
+    name: Real repositories
+    uses: ./.github/workflows/real-repos.yml
+    with:
+      ref: ${{ inputs.tag }}
+
   publish:
     name: Publish
-    needs: check
+    needs: [check, real-repos]
     if: inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
