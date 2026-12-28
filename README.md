@@ -67,6 +67,11 @@ A `+ (statement removed)` line means that the tests still pass without the whole
 that they pass without everything inside that `IF`, `ELSE`, `WHEN` or `CATCH`. Often no test reaches that code at all,
 for example a `RAISE EXCEPTION` for an input that no test passes.
 
+The report keeps two kinds of missed changes apart, because they need different work:
+
+- **No unit test runs this code.** A test that calls it is missing.
+- **Unit tests run this code, but none checks what it does.** An existing test needs one more check.
+
 In a pull request the same is also a note under the line in "Files changed". GitHub shows up to ten of them, the summary page
 always has all.
 
@@ -122,6 +127,10 @@ Test classes, programs and function groups are left alone.
 
 A change also counts as noticed if the tests run into the time limit, five times their normal time and at least 10 seconds.
 A change that cannot be tested does not count, the report lists it with the reason.
+
+Before the changes are tested, the unit tests run once more to see which code they run. A change in code that no test
+runs is not tried, no test can fail because of it. It counts as missed, so this makes a run faster and leaves the score
+as it is.
 
 At the end the unit tests run once more without any change. If they fail then, they are not stable, and the report says so.
 

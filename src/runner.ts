@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { Coverage } from "./coverage.ts";
 import type { GeneratedFile } from "./transpile.ts";
 
 export interface TestRun {
@@ -44,7 +45,20 @@ export class TestRunner {
     }
   }
 
-  run(timeoutMilliseconds: number): Promise<TestRun> {
+  /**
+   * Runs the tests once to see which code they run. Without the compile cache, because with it V8 can count less exactly.
+   * Undefined if that run does not pass or leaves nothing to read.
+   */
+  async coverage(timeoutMilliseconds: number): Promise<Coverage | undefined> {
+    const folder = path.join(this.outputFolder, "coverage");
+    fs.rmSync(folder, { recursive: true, force: true });
+    const { status } = await this.run(timeoutMilliseconds, folder);
+    const coverage = status === "passed" ? Coverage.read(folder, this.outputFolder) : undefined;
+    fs.rmSync(folder, { recursive: true, force: true });
+    return coverage;
+  }
+
+  run(timeoutMilliseconds: number, coverageFolder?: string): Promise<TestRun> {
     return new Promise((resolve, reject) => {
       const start = performance.now();
       let output = "";
@@ -56,8 +70,7 @@ export class TestRunner {
       };
       const child = spawn(process.execPath, [path.join(this.outputFolder, "index.mjs")], {
         cwd: this.projectFolder,
-        // Most of the time goes into loading the generated code, and one mutant changes only one class of it
-        env: { ...process.env, NODE_COMPILE_CACHE: path.join(this.outputFolder, "compile-cache") },
+        env: this.environment(coverageFolder),
         stdio: ["ignore", "pipe", "pipe"],
       });
       const timer = setTimeout(() => {
@@ -78,6 +91,14 @@ export class TestRunner {
         resolve({ status, output, milliseconds: performance.now() - start });
       });
     });
+  }
+
+  private environment(coverageFolder: string | undefined): NodeJS.ProcessEnv {
+    const { NODE_COMPILE_CACHE: _cache, NODE_V8_COVERAGE: _coverage, ...env } = process.env;
+    return coverageFolder === undefined
+      ? // Most of the time goes into loading the generated code, and one mutant changes only one class of it
+        { ...env, NODE_COMPILE_CACHE: path.join(this.outputFolder, "compile-cache") }
+      : { ...env, NODE_V8_COVERAGE: coverageFolder };
   }
 
   /**

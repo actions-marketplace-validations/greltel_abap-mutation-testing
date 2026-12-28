@@ -44,7 +44,7 @@ CLASS zcl_known_removal IMPLEMENTATION.
       result = person-name. " => [removed killed]
       RETURN.
     ENDIF.
-    CLEAR result. " => [removed survived]
+    CLEAR result. " => [removed not run]
   ENDMETHOD.
 
   METHOD countdown.

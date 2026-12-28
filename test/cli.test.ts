@@ -23,7 +23,7 @@ test("the exit code tells whether the threshold is reached", (t) => {
       "3 unit tests pass in 0.5 s. Now with 6 small changes in 1 class, one at a time:",
       "🟡 zcl_discount   83%  5 of 6 changes noticed, 1 missed",
       "",
-      "--- Changes that no test noticed",
+      "--- Changes that no test noticed. Unit tests run this code, but none checks what it does",
       "src/zcl_discount.clas.abap:22",
       "    - ELSEIF amount >= 100.",
       "    + ELSEIF amount > 100.",

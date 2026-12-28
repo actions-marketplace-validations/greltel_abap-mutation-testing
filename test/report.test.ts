@@ -284,6 +284,60 @@ test("the reports show a branch that lost its code next to the other changes of 
   assert.match(summary, /<code>zcl_a<\/code>: 2 missed/);
 });
 
+test("the reports keep code that no test runs apart from code that tests run without checking it", () => {
+  const mutants = [
+    mutant({ status: "killed", row: 1, reached: true }),
+    mutant({ status: "survived", row: 7, after: "IF a >= b.", reached: true }),
+    mutant({ status: "survived", row: 9, mutator: "branch removal", before: "WHEN OTHERS.", after: "(code inside removed)", reached: false }),
+    mutant({ status: "survived", row: 12, mutator: "statement removal", before: "x = 1.", after: "(statement removed)", reached: false }),
+  ];
+  assert.ok(
+    consoleReport(report(mutants), undefined).includes(
+      [
+        "--- Changes that no test noticed. No unit test runs this code",
+        "src/zcl_a.clas.abap:9",
+        "    - WHEN OTHERS.",
+        "    + (code inside removed)",
+        "src/zcl_a.clas.abap:12",
+        "    - x = 1.",
+        "    + (statement removed)",
+        "",
+        "--- Changes that no test noticed. Unit tests run this code, but none checks what it does",
+        "src/zcl_a.clas.abap:7",
+        "    - IF a > b.",
+        "    + IF a >= b.",
+        "",
+        "--- Result",
+        "🟡 25%: 1 of 4 changes noticed, 3 missed",
+      ].join("\n"),
+    ),
+  );
+
+  const summary = markdownSummary(report(mutants), undefined, noLink);
+  assert.match(summary, /\*\*The tests noticed 1 and missed 3\.\*\* 2 of the missed are in code that no unit test runs\. \[How/);
+  assert.match(summary, /ignore it\.\n\nWhere \*\*no unit test runs the code\*\*, a test that calls it is missing\./);
+  const titles = [...summary.matchAll(/^\*\*(.*)\*\*$|^`(src.*)`$/gm)].map((match) => match[1] ?? match[2]);
+  assert.deepEqual(titles, [
+    "No unit test runs this code: 2",
+    "src/zcl_a.clas.abap:9",
+    "src/zcl_a.clas.abap:12",
+    "Unit tests run this code, but none checks what it does: 1",
+    "src/zcl_a.clas.abap:7",
+  ]);
+
+  const notes = annotations(mutants).slice(1, -1).map((note) => note.slice(note.lastIndexOf("::") + 2).split("%0A"));
+  assert.deepEqual(notes[1], ["All unit tests still pass without the code inside this WHEN.", "No unit test runs this code, so a test that calls it is missing."]);
+  assert.deepEqual(notes[0]!.slice(-2), [
+    "Unit tests run this code, but none checks what it does. If that would be a bug, a check is missing.",
+    "> and >= differ only when both sides are equal. Is there a test for that?",
+  ]);
+});
+
+test("nothing is said about which code the tests run if that is not known", () => {
+  const mutants = [mutant({ status: "survived", row: 7 })];
+  assert.doesNotMatch(consoleReport(report(mutants), undefined) + markdownSummary(report(mutants), undefined, noLink), /runs? (this|the|it)/i);
+});
+
 test("special characters do not break a note", () => {
   const [, note] = annotations([
     mutant({ status: "survived", file: "a,b:c.abap", mutator: "logical", after: "x = `50%`." }),

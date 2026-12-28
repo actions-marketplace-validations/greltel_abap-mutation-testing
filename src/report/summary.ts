@@ -2,6 +2,7 @@ import type { MutantResult, MutationReport } from "../engine.ts";
 import { type Score, scoreOf } from "../score.ts";
 import {
   amount,
+  byReach,
   changedLines,
   countOf,
   icon,
@@ -50,6 +51,7 @@ export function markdownSummary(report: MutationReport, threshold: number | unde
     ...(tested.length > 0 ? [table(tested), LEGEND.join(" &nbsp; ")] : []),
     ...scopeTexts(report, code),
     ...(places.length > 0 ? [WHAT_TO_DO] : []),
+    places.some(({ reached }) => reached !== undefined) ? TWO_KINDS : undefined,
     ...tested.map(({ name }) => classDetails(name, places, linkTo)),
     untestedClasses(untested, places, linkTo),
     untestable(mutants),
@@ -69,10 +71,15 @@ const WHAT_TO_DO = `### Changes that no test noticed
 
 Each \`+\` line replaced the \`-\` line on its own, and all unit tests still passed. **Would that be a bug?** Then add a test that fails with it. If the result stays the same, ignore it.`;
 
+/** Only if it is known which code the tests run. */
+const TWO_KINDS = `Where **no unit test runs the code**, a test that calls it is missing. Where **unit tests run it, but none checks what it does**, an existing test needs one more check.`;
+
 function introduction({ tests, mutants }: MutationReport, { detected, survived, untestable }: Score): string {
   const made = `This tool made ${amount(mutants.length, "small change", "small changes")} to your ABAP code, one at a time, and ran your ${amount(tests, "unit test", "unit tests")} after each.`;
   const failed = untestable === 0 ? "" : ` ${untestable} could not be tested.`;
-  return `${made} **The tests noticed ${detected} and missed ${survived}.**${failed} ${HOW_IT_WORKS}`;
+  const notReached = mutants.filter(({ status, reached }) => status === "survived" && reached === false).length;
+  const where = notReached === 0 ? "" : ` ${notReached} of the missed are in code that no unit test runs.`;
+  return `${made} **The tests noticed ${detected} and missed ${survived}.**${where}${failed} ${HOW_IT_WORKS}`;
 }
 
 function table(classes: readonly ClassScore[]): string {
@@ -88,7 +95,15 @@ function classDetails(name: string, places: readonly SurvivingCode[], linkTo: Li
   if (ofClass.length === 0) {
     return undefined;
   }
-  return details(`<code>${name}</code>: ${missed(ofClass)}`, places.length <= MAXIMUM_OPEN, ofClass.map((one) => place(one, linkTo)));
+  return details(`<code>${name}</code>: ${missed(ofClass)}`, places.length <= MAXIMUM_OPEN, placesByReach(ofClass, linkTo));
+}
+
+/** Each kind under its title, in bold with the number of its changes. */
+function placesByReach(places: readonly SurvivingCode[], linkTo: LinkTo): string[] {
+  return byReach(places).flatMap((group) => [
+    ...(group.title === undefined ? [] : [`**${group.title}: ${missed(group.places).replace(" missed", "")}**`]),
+    ...group.places.map((one) => place(one, linkTo)),
+  ]);
 }
 
 function untestedClasses(classes: readonly ClassScore[], places: readonly SurvivingCode[], linkTo: LinkTo): string | undefined {
@@ -98,7 +113,7 @@ function untestedClasses(classes: readonly ClassScore[], places: readonly Surviv
   const names = new Set(classes.map(({ name }) => name));
   const ofClasses = places.filter(({ className }) => names.has(className));
   const title = `🔴 ${amount(classes.length, "class", "classes")} without a test class: ${missed(ofClasses)}`;
-  return details(title, false, [classes.map(({ name }) => code(name)).join(", "), ...ofClasses.map((one) => place(one, linkTo))]);
+  return details(title, false, [classes.map(({ name }) => code(name)).join(", "), ...placesByReach(ofClasses, linkTo)]);
 }
 
 function untestable(mutants: readonly MutantResult[]): string | undefined {

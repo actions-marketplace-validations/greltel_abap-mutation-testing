@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type ProjectConfig, readConfig } from "./config.ts";
+import { type Coverage, firstDifference } from "./coverage.ts";
 import type { Changes } from "./diff.ts";
 import { UserError } from "./errors.ts";
 import { allMutators } from "./mutators/index.ts";
@@ -23,6 +24,11 @@ export interface MutantResult extends Mutation {
   status: MutantStatus;
   /** Why it is untestable. */
   problem?: string;
+  /**
+   * Whether any unit test runs the changed code. If none does, the mutant survives without being run.
+   * Undefined for an untestable mutant, and if it is not known which code the tests run.
+   */
+  reached?: boolean;
 }
 
 export interface MutationReport {
@@ -61,6 +67,8 @@ export interface EngineOptions {
   mutators?: readonly Mutator[] | undefined;
   /** How many mutants to test at the same time, by default one for each processor core. */
   workers?: number | undefined;
+  /** For checks of the tool itself: also run the mutants in code that no unit test runs. They must all survive. */
+  runUnreached?: boolean | undefined;
   onBaseline?: (baseline: Baseline) => void;
   onMutant?: (mutant: MutantResult) => void;
 }
@@ -122,6 +130,8 @@ export async function runMutationTesting(folder: string, options: EngineOptions 
   };
   const firstRunner = createRunner(1);
   const baseline = await runBaseline(firstRunner);
+  // Apart from the baseline, so the time limit of the mutants is the same as without it
+  const coverage = await firstRunner.coverage(BASELINE_TIMEOUT);
   const perClass = Map.groupBy(mutants, ({ file }) => classNameOf(file));
   options.onBaseline?.({ ...baseline, mutantsPerClass: new Map([...perClass].map(([name, all]) => [name, all.length])) });
 
@@ -132,7 +142,7 @@ export async function runMutationTesting(folder: string, options: EngineOptions 
     runners.push(createRunner(runners.length + 1));
   }
   const results = await inParallel(runners, mutants, async (runner, mutant) => {
-    const result = await testMutant(transpiler, runner, projectFolder, mutant, timeout);
+    const result = await testMutant(transpiler, runner, projectFolder, mutant, timeout, coverage, options.runUnreached === true);
     options.onMutant?.(result);
     return result;
   });
@@ -278,14 +288,17 @@ async function testMutant(
   projectFolder: string,
   { file, mutation, changed }: Mutant,
   timeout: number,
+  coverage: Coverage | undefined,
+  runUnreached: boolean,
 ): Promise<MutantResult> {
-  const result = (status: MutantStatus, problem?: string): MutantResult => ({
+  const result = (status: MutantStatus, problem?: string, reached?: boolean): MutantResult => ({
     ...mutation,
     className: classNameOf(file),
     file: path.relative(projectFolder, file.path).replaceAll("\\", "/"),
     changed,
     status,
     ...(problem !== undefined && { problem }),
+    ...(reached !== undefined && { reached }),
   });
 
   const transpiled = transpiler.transpileWith(file.filename, applyMutation(file.source, mutation));
@@ -299,22 +312,44 @@ async function testMutant(
     return result("untestable", "The change makes no difference in the generated code");
   }
 
+  const reached = coverage && isReached(coverage, originals, transpiled.files);
+  if (reached === false && !runUnreached) {
+    // No test runs the code, so no test can fail because of it
+    return result("survived", undefined, reached);
+  }
+
   runner.write(transpiled.files);
   try {
     const run = await runner.run(timeout);
     switch (run.status) {
       case "passed":
-        return result("survived");
+        return result("survived", undefined, reached);
       case "failed":
-        return result("killed");
+        return result("killed", undefined, reached);
       case "timeout":
-        return result("timeout");
+        return result("timeout", undefined, reached);
       case "broken":
         return result("untestable", `The generated code is broken: ${brokenCode(run.output)}`);
     }
   } finally {
     runner.write(originals);
   }
+}
+
+/**
+ * Looks at the first place where the generated code of the mutant differs from the original, in each of its files.
+ * False only if the tests ran none of these places. A file that no test run loaded says nothing, so it counts as reached.
+ */
+function isReached(coverage: Coverage, originals: readonly GeneratedFile[], files: readonly GeneratedFile[]): boolean {
+  const codes = new Map(originals.map((original) => [original.path, original.code]));
+  return files.some((file) => {
+    const original = codes.get(file.path);
+    if (original === undefined) {
+      return true;
+    }
+    const offset = firstDifference(original, file.code);
+    return offset !== undefined && coverage.ran(file.path, offset) !== false;
+  });
 }
 
 function sameCode(files: readonly GeneratedFile[], others: readonly GeneratedFile[]): boolean {

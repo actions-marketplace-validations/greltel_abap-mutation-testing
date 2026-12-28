@@ -12,6 +12,7 @@ const FOLDER = fixture("known-answers");
 /**
  * The answers stand next to the code, for example `result = a + b. " => [- killed] [removed killed]`.
  * A statement that loses the code inside it has `[emptied killed]`, and a token that goes `[no NOT killed]`.
+ * `not run` instead of `survived` means that no unit test runs the code.
  */
 function expectedAnswers(): string[] {
   const files = fs.readdirSync(path.join(FOLDER, "src")).filter((file) => /\.clas\.(locals_imp\.)?abap$/.test(file));
@@ -26,15 +27,18 @@ function expectedAnswers(): string[] {
   );
 }
 
-function answer({ file, row, original, replacement, after, status }: MutantResult): string {
+function answer({ file, row, original, replacement, after, status, reached }: MutantResult): string {
   const whole = after === REMOVED ? "removed" : after === EMPTIED ? "emptied" : undefined;
   const change = replacement === "" ? `no ${original.trim()}` : replacement;
-  return `${file}:${row} ${whole ?? change} ${status}`;
+  return `${file}:${row} ${whole ?? change} ${status === "survived" && reached === false ? "not run" : status}`;
 }
 
 test("every mutant of the fixture with known answers gets its answer, and there are no others", async () => {
-  const { mutants } = await runMutationTesting(FOLDER, { cacheFolder: LIBRARY_CACHE });
+  // Also the mutants in code that no test runs, to see that they really survive. npm run compare shows it without this
+  const { mutants } = await runMutationTesting(FOLDER, { cacheFolder: LIBRARY_CACHE, runUnreached: true });
   assert.deepEqual(mutants.map(answer).sort(), expectedAnswers().sort());
+  assert.deepEqual(mutants.filter(({ status, reached }) => reached === false && status !== "survived"), []);
+  assert.ok(mutants.every(({ status, reached }) => (reached === undefined) === (status === "untestable")));
 
   // The fixture is only worth something if it covers all mutators, with both answers
   const covered = new Set(mutants.map(({ mutator, status }) => `${mutator}: ${status}`));

@@ -88,12 +88,18 @@ export interface SurvivingCode {
   emptied: boolean;
   /** What to look at, if the change says it. */
   hints: string[];
+  /** False if no unit test runs this code, true if one does. Undefined if that is not known. */
+  reached: boolean | undefined;
 }
+
+/** A missing test and a missing check are different work, so the reports keep them apart. */
+export const NOT_REACHED = "No unit test runs this code";
+export const REACHED = "Unit tests run this code, but none checks what it does";
 
 export function survivingCode(mutants: readonly MutantResult[]): SurvivingCode[] {
   const survivors = mutants.filter((mutant) => mutant.status === "survived");
   // A statement over several lines is not the same code as its first line
-  return [...Map.groupBy(survivors, ({ file, row, before }) => `${file}:${row}:${before}`).values()].map((all) => ({
+  return [...Map.groupBy(survivors, ({ file, row, before, reached }) => `${file}:${row}:${reached}:${before}`).values()].map((all) => ({
     className: all[0]!.className,
     file: all[0]!.file,
     row: all[0]!.row,
@@ -102,7 +108,18 @@ export function survivingCode(mutants: readonly MutantResult[]): SurvivingCode[]
     removed: all.some(isRemoval),
     emptied: all.some(isEmptying),
     hints: [...new Set(all.filter(({ mutator }) => mutator === comparisonBoundary.name).map(boundaryHint))],
+    reached: all[0]!.reached,
   }));
+}
+
+/** The places in code that no unit test runs first, each kind under its title. Without a title if nothing is known. */
+export function byReach(places: readonly SurvivingCode[]): { title: string | undefined; places: SurvivingCode[] }[] {
+  const groups = [
+    { title: NOT_REACHED, places: places.filter(({ reached }) => reached === false) },
+    { title: REACHED, places: places.filter(({ reached }) => reached === true) },
+    { title: undefined, places: places.filter(({ reached }) => reached === undefined) },
+  ];
+  return groups.filter((group) => group.places.length > 0);
 }
 
 /** The number of changes in one place. */
