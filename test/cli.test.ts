@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { commitAll, copyOfFixture, DEMO_CLASS, git, temporaryFolder, writeFiles } from "./helpers.ts";
@@ -40,6 +41,30 @@ test("the exit code tells whether the threshold is reached", (t) => {
   const missed = cli(folder, "--threshold", "84");
   assert.equal(missed.status, 1);
   assert.match(missed.stdout, /❌ The score is below the threshold of 84%/);
+});
+
+test("--json also writes the report as a file, and changes nothing else", (t) => {
+  const folder = copyOfFixture(t, "discount-gap");
+  const file = path.join(temporaryFolder(t), "report.json");
+  const result = cli(folder, "--json", file, "--threshold", "84");
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "");
+  assert.match(result.stdout, /🟡 83%: 5 of 6 changes noticed, 1 missed/);
+  const json = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.deepEqual([json.version, json.score, json.threshold, json.tests], [1, { percent: 83.33, noticed: 5, missed: 1, untestable: 0 }, 84, 3]);
+  assert.deepEqual(json.mutants.filter(({ status }: { status: string }) => status === "survived"), [
+    {
+      class: "zcl_discount",
+      file: "src/zcl_discount.clas.abap",
+      line: 22,
+      endLine: 22,
+      mutator: "comparison boundary",
+      before: "ELSEIF amount >= 100.",
+      after: "ELSEIF amount > 100.",
+      status: "survived",
+      runByTests: true,
+    },
+  ]);
 });
 
 test("--since without changes has nothing to do", (t) => {

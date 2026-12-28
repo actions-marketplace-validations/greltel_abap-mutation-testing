@@ -85,6 +85,7 @@ All of them are optional.
 | `since` | Check only lines changed since this branch, tag or commit. Needs `fetch-depth: 0` for `actions/checkout` | The target branch in a pull request, otherwise everything |
 | `exclude` | Classes that are not checked, one name per line. `*` stands for any characters | None |
 | `config` | Configuration of `abap_transpile` | `abap_transpile.json` |
+| `json` | Also write the report as JSON into this file, see [JSON report](#json-report) | No file |
 
 ```yaml
       - uses: greltel/abap-mutation-testing@v1
@@ -105,6 +106,57 @@ those.
 A name on the same line needs quotes, `exclude: '*_demo'`, because in YAML a `*` at the start means an alias.
 
 If your tests need a step before `abap_transpile`, put the same step before this one.
+
+## JSON report
+
+For a program that works with the result, for example an AI agent that reads the missed changes and proposes tests:
+`json: mutation.json` in the Action, or `--json mutation.json` on the command line. The file is written next to the
+other reports, also if the score is below the threshold. The Action leaves it in the workspace for a later step of the
+job, it uploads nothing.
+
+```json
+{
+  "version": 1,
+  "tool": "1.2.0",
+  "score": { "percent": 83.33, "noticed": 5, "missed": 1, "untestable": 0 },
+  "threshold": 80,
+  "tests": 3,
+  "stable": true,
+  "onlyChanges": false,
+  "mutants": [
+    {
+      "class": "zcl_discount",
+      "file": "src/zcl_discount.clas.abap",
+      "line": 22,
+      "endLine": 22,
+      "mutator": "comparison boundary",
+      "before": "ELSEIF amount >= 100.",
+      "after": "ELSEIF amount > 100.",
+      "status": "survived",
+      "runByTests": true
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | Version of this format. It goes up only if a field goes away or changes its meaning, new fields can come at any time |
+| `tool` | Version of abap-mutation that wrote the file |
+| `score.percent` | 0 to 100, rounded down to two decimals. `null` if no change could be tested |
+| `score.noticed`, `score.missed`, `score.untestable` | How many changes the tests noticed, missed, or could not be tested. The last do not count in the score |
+| `threshold` | The threshold of the run, or `null` |
+| `tests` | How many unit tests ran for each change |
+| `stable` | `false` if the unit tests failed at the end without any change. Then the result can be wrong |
+| `onlyChanges` | `true` if only changed code was checked, as in a pull request |
+| `mutants[].class` | The global class, also for a change in one of its local classes |
+| `mutants[].file` | Relative to the folder of the repository, with forward slashes |
+| `mutants[].line`, `mutants[].endLine` | First and last line that the change touches, starting at 1 |
+| `mutants[].mutator` | The kind of change, in lower case as in [What it changes](#what-it-changes) |
+| `mutants[].before`, `mutants[].after` | The code without and with the change, each on one line. `after` is `(statement removed)` or `(code inside removed)` if code was taken out |
+| `mutants[].status` | `killed`: a test failed. `timeout`: the tests ran into the time limit. Both count as noticed. `survived`: all tests passed, the change was missed. `untestable`: it could not be tested |
+| `mutants[].runByTests` | `false` if no unit test runs the changed code, so a test that calls it is missing. `true` if tests run it. `null` if that is not known, as for an untestable change |
+| `mutants[].problem` | Only for `untestable`: the reason |
 
 ## What it changes
 

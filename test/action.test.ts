@@ -17,7 +17,7 @@ function action(t: TestContext, folder: string, env: Record<string, string>) {
     encoding: "utf8",
     env: {
       ...{ PATH, HOME, SystemRoot },
-      ...{ INPUT_CONFIG: "", INPUT_EXCLUDE: "", INPUT_SINCE: "", INPUT_THRESHOLD: "" },
+      ...{ INPUT_CONFIG: "", INPUT_EXCLUDE: "", INPUT_JSON: "", INPUT_SINCE: "", INPUT_THRESHOLD: "" },
       ...{ GITHUB_BASE_REF: "", GITHUB_STEP_SUMMARY: summaryFile },
       ...{ GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "me/repo", GITHUB_SHA: "abc" },
       ...env,
@@ -64,6 +64,17 @@ test("a pull request mutates only its changed lines, and survivors alone do not 
   assert.ok(result.output.includes(`\n::warning file=${CLASS_FILE},line=22,title=ABAP mutation testing::`), result.output);
   assert.match(result.summary, /Only changed code was checked/);
   assert.match(result.summary, /- ELSEIF amount >= 100\.\n\+ ELSEIF amount > 100\./);
+});
+
+test("the input json writes the report as a file in the workspace, by default there is none", (t) => {
+  const { folder, env } = pullRequest(t, "amount >= 200.", "amount >= 100.");
+  assert.equal(action(t, folder, env).status, 0);
+  assert.equal(fs.existsSync(path.join(folder, "mutation.json")), false);
+
+  const result = action(t, folder, { ...env, INPUT_JSON: "reports/mutation.json" });
+  assert.equal(result.status, 0, result.output);
+  const json = JSON.parse(fs.readFileSync(path.join(folder, "reports", "mutation.json"), "utf8"));
+  assert.deepEqual([json.version, json.onlyChanges, json.score.missed, json.mutants.length], [1, true, 1, 2]);
 });
 
 test("a pull request fails below the threshold", (t) => {

@@ -14,6 +14,7 @@ Options:
   --since <ref>     Check only lines changed since this branch, tag or commit
   --exclude <name>  Do not check this class, for example '*_demo'. Can be repeated
   --config <file>   Configuration of abap_transpile, by default abap_transpile.json
+  --json <file>     Also write the report as JSON into this file, for other programs
   --help            Show this text
 
 Exit code: 0 done, 1 below the threshold, 2 could not run
@@ -31,6 +32,7 @@ function readArguments(args: string[]): RunOptions {
     baseCommit: values.since === undefined ? undefined : mergeBase(projectFolder, values.since),
     exclude: values.exclude,
     threshold: values.threshold === undefined ? undefined : parseThreshold(values.threshold),
+    jsonFile: values.json,
   };
 }
 
@@ -44,6 +46,7 @@ function parse(args: string[]) {
         since: { type: "string" },
         exclude: { type: "string", multiple: true },
         config: { type: "string" },
+        json: { type: "string" },
       },
     });
   } catch (error) {
