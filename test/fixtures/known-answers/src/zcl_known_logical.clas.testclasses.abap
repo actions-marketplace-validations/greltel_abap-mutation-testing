@@ -4,6 +4,7 @@ CLASS ltc_test DEFINITION FINAL
   PRIVATE SECTION.
     METHODS both FOR TESTING.
     METHODS either FOR TESTING.
+    METHODS first_decides FOR TESTING.
     METHODS is_between FOR TESTING.
 ENDCLASS.
 
@@ -17,6 +18,10 @@ CLASS ltc_test IMPLEMENTATION.
   METHOD either.
     cl_abap_unit_assert=>assert_equals( exp = abap_true act = zcl_known_logical=>either( a = 1 b = 0 ) ).
     cl_abap_unit_assert=>assert_equals( exp = abap_false act = zcl_known_logical=>either( a = 0 b = 0 ) ).
+  ENDMETHOD.
+
+  METHOD first_decides.
+    cl_abap_unit_assert=>assert_equals( exp = abap_true act = zcl_known_logical=>first_decides( a = 1 b = 0 ) ).
   ENDMETHOD.
 
   METHOD is_between.
